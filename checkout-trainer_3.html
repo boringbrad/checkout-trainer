@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Checkout Trainer</title>
+<style>
+  :root{
+    --felt:#0c3b2e;
+    --felt-dark:#082720;
+    --wood:#2b1a10;
+    --wood-light:#4a2f1c;
+    --cream:#eee3c8;
+    --seg-gray:#8c8c8c;
+    --seg-black:#141414;
+    --red:#8c1f28;
+    --green:#0f5c3a;
+    --gold:#d9a441;
+    --gold-bright:#f2c14e;
+    --bust:#c0392b;
+    --text:#f4efe2;
+    --muted:#a89c86;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0;
+    overflow-x:hidden;
+    background:var(--wood);
+    background-image:
+      radial-gradient(circle at 50% 0%, rgba(255,255,255,0.04), transparent 60%);
+    color:var(--text);
+    font-family:'Courier New', ui-monospace, monospace;
+    -webkit-tap-highlight-color:transparent;
+    user-select:none;
+  }
+  .wrap{
+    max-width:480px;
+    margin:0 auto;
+    padding:14px 12px 40px;
+  }
+  .title{
+    text-align:center;
+    letter-spacing:3px;
+    font-size:13px;
+    color:var(--gold);
+    text-transform:uppercase;
+    margin:4px 0 12px;
+    opacity:0.85;
+  }
+  .score-panel{
+    background:var(--felt-dark);
+    border:1px solid var(--wood-light);
+    border-radius:10px;
+    padding:12px;
+    margin-bottom:14px;
+  }
+  .setup-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:10px;
+  }
+  .setup-row input{
+    flex:1;
+    font-family:inherit;
+    font-size:16px;
+    background:var(--felt);
+    border:1px solid var(--wood-light);
+    color:var(--text);
+    border-radius:6px;
+    padding:8px 10px;
+    text-align:center;
+  }
+  .setup-row button{
+    font-family:inherit;
+    font-size:13px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    background:var(--gold);
+    color:var(--wood);
+    border:none;
+    border-radius:6px;
+    padding:8px 14px;
+    font-weight:bold;
+  }
+  .total-display{
+    text-align:center;
+  }
+  .total-display .label{
+    font-size:11px;
+    letter-spacing:2px;
+    color:var(--muted);
+    text-transform:uppercase;
+  }
+  .total-display .num{
+    font-size:42px;
+    font-weight:bold;
+    color:var(--gold-bright);
+    line-height:1.1;
+  }
+  .message{
+    text-align:center;
+    font-size:13px;
+    min-height:18px;
+    margin-top:6px;
+    letter-spacing:1px;
+    font-weight:bold;
+  }
+  .message.bust{ color:var(--bust); }
+  .message.win{ color:#7CFF9A; }
+  .message.hint{ color:var(--muted); font-weight:normal; }
+
+  .toggle-row{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    margin-top:10px;
+    font-size:12px;
+    letter-spacing:0.5px;
+    color:var(--muted);
+    cursor:pointer;
+  }
+  .toggle-row input{
+    width:16px;
+    height:16px;
+    accent-color:var(--gold);
+    cursor:pointer;
+  }
+  .route-display{
+    text-align:center;
+    margin-top:8px;
+    font-size:15px;
+    font-weight:bold;
+    letter-spacing:1px;
+    color:var(--gold-bright);
+    min-height:20px;
+  }
+  .route-display.bogey{ color:var(--bust); font-weight:normal; font-size:12px; }
+  .route-display.na{ color:var(--muted); font-weight:normal; font-size:12px; }
+
+  .board-wrap{
+    display:flex;
+    justify-content:center;
+    width:100%;
+    margin:6px 0 14px;
+  }
+  svg{
+    display:block;
+    width:100%;
+    max-width:380px;
+    height:auto;
+    overflow:visible;
+    touch-action:manipulation;
+  }
+
+  .seg{ cursor:pointer; stroke:var(--wood); stroke-width:0.6; transition:opacity .15s; }
+  .seg:active{ opacity:0.7; }
+  .seg.dead{ opacity:0.35; }
+  .seg.winGlow{ filter:drop-shadow(0 0 6px #7CFF9A); }
+  .seg.winSegment{
+    fill:#3ee878 !important;
+    stroke:#ffffff;
+    stroke-width:3px;
+    filter:drop-shadow(0 0 10px #7CFF9A) drop-shadow(0 0 22px #7CFF9A);
+    animation:pulseWin 0.9s ease-in-out infinite;
+  }
+  @keyframes pulseWin{
+    0%,100%{ filter:drop-shadow(0 0 8px #7CFF9A) drop-shadow(0 0 18px #7CFF9A); }
+    50%{ filter:drop-shadow(0 0 14px #7CFF9A) drop-shadow(0 0 30px #7CFF9A); }
+  }
+
+  .seg-label{
+    font-size:13px;
+    font-weight:900;
+    fill:var(--text);
+    stroke:#0a0704;
+    stroke-width:2px;
+    paint-order:stroke fill;
+    stroke-linejoin:round;
+    pointer-events:none;
+    text-anchor:middle;
+    dominant-baseline:middle;
+  }
+  .seg-label.dead{ fill:#c9bda3; stroke:#0a0704; }
+  .seg-label.win{ fill:#7CFF9A; stroke:#0a0704; }
+  .seg-label.glow{ fill:var(--gold-bright); stroke:#0a0704; }
+  .dial-num{
+    font-size:18px;
+    font-weight:900;
+    fill:var(--text);
+    text-anchor:middle;
+    dominant-baseline:middle;
+    pointer-events:none;
+  }
+
+  .controls{
+    display:flex;
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .controls button{
+    flex:1;
+    font-family:inherit;
+    font-size:13px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    background:var(--felt-dark);
+    border:1px solid var(--wood-light);
+    color:var(--text);
+    border-radius:8px;
+    padding:10px;
+    font-weight:bold;
+  }
+  .controls button:active{ background:var(--felt); }
+  .controls button.danger{ color:var(--bust); border-color:var(--bust); }
+
+  .history-panel{
+    background:var(--felt-dark);
+    border:1px solid var(--wood-light);
+    border-radius:10px;
+    padding:10px 12px;
+    margin-top:-4px;
+    margin-bottom:14px;
+  }
+  .history-panel .h-title{
+    font-size:11px;
+    letter-spacing:2px;
+    color:var(--muted);
+    text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .history-list{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+  }
+  .chip{
+    background:var(--felt);
+    border:1px solid var(--wood-light);
+    border-radius:6px;
+    padding:4px 8px;
+    font-size:12px;
+    white-space:nowrap;
+  }
+  .chip .arrow{ color:var(--muted); margin:0 3px; }
+  .empty{ color:var(--muted); font-size:12px; font-style:italic; }
+
+  .legend{
+    display:flex;
+    justify-content:center;
+    gap:14px;
+    font-size:10px;
+    color:var(--muted);
+    margin-top:10px;
+    letter-spacing:0.5px;
+  }
+  .legend span{ display:flex; align-items:center; gap:4px; }
+  .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">Checkout Trainer</div>
+
+  <div class="score-panel">
+    <div class="setup-row">
+      <input id="startInput" type="number" min="2" placeholder="Starting score">
+      <button id="setBtn">Set</button>
+    </div>
+    <div class="total-display">
+      <div class="label">Remaining</div>
+      <div class="num" id="totalNum">–</div>
+    </div>
+    <div class="message hint" id="message">Enter a score to begin.</div>
+    <label class="toggle-row">
+      <input type="checkbox" id="routeToggle">
+      <span>Show checkout route</span>
+    </label>
+    <div class="route-display" id="routeDisplay"></div>
+  </div>
+
+  <div class="history-panel">
+    <div class="h-title">Targets Hit</div>
+    <div class="history-list" id="historyList">
+      <span class="empty">No throws yet</span>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <svg id="board" viewBox="0 0 500 500" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="controls">
+    <button id="undoBtn">Undo</button>
+  </div>
+
+  <div class="legend">
+    <span><span class="dot" style="background:var(--gold-bright)"></span> one-dart checkout</span>
+    <span><span class="dot" style="background:#7CFF9A"></span> game shot</span>
+  </div>
+</div>
+
+<script>
+  const ORDER = [20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+  const CX = 250, CY = 250;
+  const R = {
+    bullInner: 15,
+    bullOuter: 32,
+    tripleInner: 112,
+    tripleOuter: 131,
+    doubleInner: 187,
+    doubleOuter: 206,
+    dial: 226
+  };
+
+  let current = null;
+  let history = []; // {label, value, prev, next, isBust:false}
+  let gameOver = false;
+  let winningSegment = null; // { num, mult }
+
+  const svg = document.getElementById('board');
+  const totalNum = document.getElementById('totalNum');
+  const messageEl = document.getElementById('message');
+  const historyList = document.getElementById('historyList');
+
+  function polar(r, angleDeg){
+    const rad = (angleDeg - 90) * Math.PI / 180;
+    return { x: CX + r * Math.cos(rad), y: CY + r * Math.sin(rad) };
+  }
+
+  function ringPath(rInner, rOuter, startAngle, endAngle){
+    const p1 = polar(rOuter, startAngle);
+    const p2 = polar(rOuter, endAngle);
+    const p3 = polar(rInner, endAngle);
+    const p4 = polar(rInner, startAngle);
+    return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${rOuter} ${rOuter} 0 0 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${rInner} ${rInner} 0 0 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`;
+  }
+
+  function isDoubleHit(value, mult){
+    return mult === 2 || value === 50;
+  }
+
+  function computeOutcome(value, mult){
+    if (current === null) return null;
+    const next = current - value;
+    let bust = false;
+    if (next < 0) bust = true;
+    else if (next === 1) bust = true;
+    else if (next === 0 && !isDoubleHit(value, mult)) bust = true;
+    return { next, bust };
+  }
+
+  // Build board once (structure), then re-render dynamic bits (labels/classes) on state change
+  const segMeta = []; // store refs for fast update: {num, mult, value, pathEl, labelEl}
+
+  function buildBoard(){
+    let svgStr = '';
+
+    // dial ring background
+    svgStr += `<circle cx="${CX}" cy="${CY}" r="${R.doubleOuter+2}" fill="none" stroke="#1a120a" stroke-width="2"/>`;
+
+    ORDER.forEach((num, i) => {
+      const center = i * 18;
+      const start = center - 9;
+      const end = center + 9;
+      const evenIdx = i % 2 === 0;
+      const singleColor = evenIdx ? 'var(--seg-gray)' : 'var(--seg-black)';
+      const singleColorAlt = evenIdx ? 'var(--seg-black)' : 'var(--seg-gray)';
+      const hiColor = evenIdx ? 'var(--red)' : 'var(--green)';
+
+      // inner single
+      svgStr += `<path class="seg" data-num="${num}" data-mult="1" d="${ringPath(R.bullOuter, R.tripleInner, start, end)}" fill="${singleColor}"/>`;
+      // triple
+      svgStr += `<path class="seg" data-num="${num}" data-mult="3" d="${ringPath(R.tripleInner, R.tripleOuter, start, end)}" fill="${hiColor}"/>`;
+      // outer single
+      svgStr += `<path class="seg" data-num="${num}" data-mult="1" d="${ringPath(R.tripleOuter, R.doubleInner, start, end)}" fill="${singleColorAlt}"/>`;
+      // double
+      svgStr += `<path class="seg" data-num="${num}" data-mult="2" d="${ringPath(R.doubleInner, R.doubleOuter, start, end)}" fill="${hiColor}"/>`;
+
+      // dial number label (static reference, outside board)
+      const dp = polar(R.dial, center);
+      svgStr += `<text class="dial-num" x="${dp.x.toFixed(2)}" y="${dp.y.toFixed(2)}">${num}</text>`;
+
+      // remaining-value labels: triple, outer single, double
+      const tp = polar((R.tripleInner + R.tripleOuter) / 2, center);
+      svgStr += `<text class="seg-label" id="lbl-${num}-3" x="${tp.x.toFixed(2)}" y="${tp.y.toFixed(2)}"></text>`;
+
+      const sp = polar((R.tripleOuter + R.doubleInner) / 2, center);
+      svgStr += `<text class="seg-label" id="lbl-${num}-1" x="${sp.x.toFixed(2)}" y="${sp.y.toFixed(2)}"></text>`;
+
+      const dpr = polar((R.doubleInner + R.doubleOuter) / 2, center);
+      svgStr += `<text class="seg-label" id="lbl-${num}-2" x="${dpr.x.toFixed(2)}" y="${dpr.y.toFixed(2)}" font-size="11"></text>`;
+    });
+
+    // bull outer (25)
+    svgStr += `<circle class="seg" data-num="25" data-mult="1" cx="${CX}" cy="${CY}" r="${R.bullOuter}" fill="var(--green)"/>`;
+    // bull inner (50)
+    svgStr += `<circle class="seg" data-num="50" data-mult="1" cx="${CX}" cy="${CY}" r="${R.bullInner}" fill="var(--red)"/>`;
+    svgStr += `<text class="seg-label" id="lbl-25-1" x="${CX}" y="${CY-22}" font-size="11"></text>`;
+    svgStr += `<text class="seg-label" id="lbl-50-1" x="${CX}" y="${CY}"></text>`;
+
+    svg.innerHTML = svgStr;
+
+    svg.querySelectorAll('.seg').forEach(el => {
+      el.addEventListener('click', () => {
+        const num = el.getAttribute('data-num');
+        const mult = parseInt(el.getAttribute('data-mult'), 10);
+        handleHit(num, mult, el);
+      });
+    });
+  }
+
+  function segValue(num, mult){
+    if (num === '25') return 25;
+    if (num === '50') return 50;
+    return parseInt(num, 10) * mult;
+  }
+
+  function segLabel(num, mult){
+    if (num === '25') return 'B25';
+    if (num === '50') return 'B50';
+    if (mult === 3) return 'T' + num;
+    if (mult === 2) return 'D' + num;
+    return 'S' + num;
+  }
+
+  function handleHit(num, mult, el){
+    if (current === null){
+      flashMessage('Set a starting score first.', 'hint');
+      return;
+    }
+    if (gameOver){
+      flashMessage('Checkout complete — enter a new score to play again.', 'hint');
+      return;
+    }
+    const value = segValue(num, mult);
+    const outcome = computeOutcome(value, mult);
+    if (outcome.bust){
+      flashMessage('BUST — throw blocked', 'bust');
+      el.classList.add('dead');
+      setTimeout(() => renderBoard(), 350);
+      return;
+    }
+    history.push({ label: segLabel(num, mult), value, prev: current, next: outcome.next });
+    current = outcome.next;
+    if (current === 0){
+      gameOver = true;
+      winningSegment = { num: String(num), mult };
+      flashMessage('CHECKOUT! 🎯', 'win');
+    } else {
+      messageEl.textContent = '';
+      messageEl.className = 'message';
+    }
+    render();
+  }
+
+  function flashMessage(text, cls){
+    messageEl.textContent = text;
+    messageEl.className = 'message ' + cls;
+  }
+
+  function renderBoard(){
+    ORDER.forEach(num => {
+      [1,2,3].forEach(mult => {
+        updateSegment(String(num), mult);
+      });
+    });
+    updateSegment('25', 1);
+    updateSegment('50', 1);
+  }
+
+  function updateSegment(num, mult){
+    const value = segValue(num, mult);
+    const labelEl = document.getElementById(`lbl-${num}-${mult}`);
+    const pathSelector = `.seg[data-num="${num}"][data-mult="${mult}"]`;
+    const pathEls = svg.querySelectorAll(pathSelector);
+
+    if (current === null){
+      if (labelEl) labelEl.textContent = '';
+      pathEls.forEach(p => p.classList.remove('dead','winGlow'));
+      return;
+    }
+
+    const outcome = computeOutcome(value, mult);
+    let text, labelClass = 'seg-label', pathClass = [];
+
+    if (gameOver){
+      const isWinner = winningSegment && winningSegment.num === num && winningSegment.mult === mult;
+      pathEls.forEach(p => {
+        p.classList.remove('dead','winGlow','winSegment');
+        if (isWinner){
+          p.classList.add('winGlow','winSegment');
+        } else {
+          p.classList.add('dead');
+        }
+      });
+      if (labelEl){
+        labelEl.textContent = isWinner ? '0' : '';
+        labelEl.setAttribute('class', isWinner ? 'seg-label win' : 'seg-label');
+      }
+      return;
+    }
+
+    if (outcome.bust){
+      text = '×';
+      labelClass += ' dead';
+      pathClass.push('dead');
+    } else if (outcome.next === 0){
+      text = '0';
+      labelClass += ' win';
+      pathClass.push('winGlow', 'winSegment');
+    } else if ((outcome.next <= 40 && outcome.next % 2 === 0) || outcome.next === 50){
+      text = outcome.next;
+      labelClass += ' glow';
+    } else {
+      text = outcome.next;
+    }
+
+    if (labelEl){
+      labelEl.textContent = text;
+      labelEl.setAttribute('class', labelClass);
+    }
+    pathEls.forEach(p => {
+      p.classList.remove('dead','winGlow','winSegment');
+      pathClass.forEach(c => p.classList.add(c));
+    });
+  }
+
+  function renderTotal(){
+    totalNum.textContent = current === null ? '–' : current;
+  }
+
+  function renderHistory(){
+    if (history.length === 0){
+      historyList.innerHTML = '<span class="empty">No throws yet</span>';
+      return;
+    }
+    historyList.innerHTML = history.map(h => {
+      const showValue = h.label.startsWith('T') || h.label.startsWith('D');
+      const displayLabel = showValue ? `${h.label}(${h.value})` : h.label;
+      return `<span class="chip">${displayLabel}<span class="arrow">→</span>${h.next}</span>`;
+    }).join('');
+  }
+
+  // ---- Checkout route calculator ----
+  // priority: lower = preferred when two throws have the same value
+  // (Single easiest to hit, then Treble, then Double, then Bull/B25)
+  const routeThrows = [];
+  for (let i = 1; i <= 20; i++) routeThrows.push([`S${i}`, i, false, 0]);
+  for (let i = 1; i <= 20; i++) routeThrows.push([`T${i}`, i*3, false, 1]);
+  for (let i = 1; i <= 20; i++) routeThrows.push([`D${i}`, i*2, true, 2]);
+  routeThrows.push(['Bull', 50, true, 3]);
+  routeThrows.push(['B25', 25, false, 4]);
+  routeThrows.sort((a, b) => (b[1] - a[1]) || (a[3] - b[3]));
+
+  // Finishing doubles, ordered by preference: D20 and D16 first, then
+  // every other double/bull by descending value.
+  const allFinals = routeThrows.filter(t => t[2]);
+  const preferredFirst = allFinals.filter(t => t[0] === 'D20' || t[0] === 'D16')
+    .sort((a, b) => (a[0] === 'D20' ? -1 : 1) - (b[0] === 'D20' ? -1 : 1));
+  const remainingFinals = allFinals.filter(t => t[0] !== 'D20' && t[0] !== 'D16');
+  const finalOrder = [...preferredFirst, ...remainingFinals];
+
+  function findThrowByValue(v){
+    for (const t of routeThrows){
+      if (t[1] === v) return t[0];
+    }
+    return null;
+  }
+
+  function routeOneDart(s){
+    for (const [label, val, isd] of finalOrder){
+      if (isd && val === s) return [label];
+    }
+    return null;
+  }
+  function routeTwoDart(s){
+    for (const [label, val] of finalOrder){
+      if (val >= s) continue;
+      const firstLabel = findThrowByValue(s - val);
+      if (firstLabel) return [firstLabel, label];
+    }
+    return null;
+  }
+  function routeThreeDart(s){
+    for (const [finalLabel, finalVal] of finalOrder){
+      if (finalVal >= s) continue;
+      const rem2 = s - finalVal;
+      for (const [label1, val1] of routeThrows){
+        if (val1 >= rem2) continue;
+        const label2 = findThrowByValue(rem2 - val1);
+        if (label2) return [label1, label2, finalLabel];
+      }
+    }
+    return null;
+  }
+  function computeRoute(s){
+    if (s <= 1 || s > 170) return null;
+    return routeOneDart(s) || routeTwoDart(s) || routeThreeDart(s) || 'bogey';
+  }
+
+  function renderRoute(){
+    const routeEl = document.getElementById('routeDisplay');
+    const on = document.getElementById('routeToggle').checked;
+    if (!on || current === null || gameOver){
+      routeEl.textContent = '';
+      routeEl.className = 'route-display';
+      return;
+    }
+    if (current > 170){
+      routeEl.textContent = 'Score down to 170 or below for a route';
+      routeEl.className = 'route-display na';
+      return;
+    }
+    const route = computeRoute(current);
+    if (route === 'bogey'){
+      routeEl.textContent = 'No 3-dart checkout — throw to set up';
+      routeEl.className = 'route-display bogey';
+      return;
+    }
+    routeEl.textContent = route.join('  ');
+    routeEl.className = 'route-display';
+  }
+
+  function render(){
+    renderTotal();
+    renderBoard();
+    renderHistory();
+    renderRoute();
+  }
+
+  document.getElementById('routeToggle').addEventListener('change', renderRoute);
+
+  document.getElementById('setBtn').addEventListener('click', () => {
+    const input = document.getElementById('startInput');
+    const val = parseInt(input.value, 10);
+    if (isNaN(val) || val < 2){
+      flashMessage('Enter a number of 2 or higher.', 'bust');
+      return;
+    }
+    current = val;
+    history = [];
+    gameOver = false;
+    winningSegment = null;
+    flashMessage('', '');
+    render();
+  });
+
+  document.getElementById('undoBtn').addEventListener('click', () => {
+    if (history.length === 0) return;
+    const last = history.pop();
+    current = last.prev;
+    gameOver = false;
+    winningSegment = null;
+    flashMessage('', '');
+    render();
+  });
+
+  buildBoard();
+  render();
+</script>
+</body>
+</html>
